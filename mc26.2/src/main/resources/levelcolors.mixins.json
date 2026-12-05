@@ -1,0 +1,21 @@
+{
+  "required": true,
+  "package": "com.yourname.levelcolors.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "client": [
+    "EditBoxAccessor",
+    "PlayerNameTagMixin",
+    "OwnNametagOpacityMixin",
+    "ArrivalHudMixin",
+    "PlayerTabOverlayMixin",
+    "SkyHanniTabRendererMixin",
+    "SkyHanniTabLineMixin",
+    "ChatComponentMixin",
+    "ChatScrollAccessor",
+    "ChatScreenMixin",
+    "InventoryPreviewMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

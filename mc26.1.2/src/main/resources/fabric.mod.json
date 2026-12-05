@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "id": "skynames",
+  "version": "${version}",
+  "name": "SkyNames",
+  "description": "Style SkyBlock names and levels for yourself or other players in Tab (including SkyHanni), chat, and overhead tags.\n\n• Create local profiles with aliases, level text, colors, gradients, Chroma, and per-letter formatting.\n• Choose where each profile is shown and set level-range rules that apply to matching players.\n• Preview designs live, manage saved presets, and share them with clipboard codes.\n\nOpen settings here or with /skynames.",
+  "icon": "assets/skynames/icon.png",
+  "authors": [
+    "pil4_4"
+  ],
+  "contact": {
+    "homepage": "https://modrinth.com/mod/skynames"
+  },
+  "license": "MIT",
+  "environment": "client",
+  "entrypoints": {
+    "client": [
+      "com.yourname.levelcolors.LevelColorsClient"
+    ],
+    "modmenu": [
+      "com.yourname.levelcolors.SkyNamesModMenu"
+    ]
+  },
+  "mixins": [
+    "levelcolors.mixins.json"
+  ],
+  "depends": {
+    "fabricloader": ">=0.20.1",
+    "minecraft": "26.1.2",
+    "fabric-api": "*"
+  }
+}

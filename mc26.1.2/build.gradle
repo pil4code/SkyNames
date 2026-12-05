@@ -1,0 +1,61 @@
+plugins {
+	id 'net.fabricmc.fabric-loom' version '1.17-SNAPSHOT'
+	id 'maven-publish'
+}
+
+version = project.mod_version
+group = project.maven_group
+
+base {
+	archivesName = project.archives_base_name
+}
+
+repositories {
+	// Add repositories here if you need dependencies from other places
+	// mavenCentral() is included by default with fabric-loom
+	maven {
+		name = 'TerraformersMC (ModMenu)'
+		url = 'https://maven.terraformersmc.com/releases/'
+	}
+}
+
+// Java 25 is required by the 26.x toolchain
+java {
+	toolchain {
+		languageVersion = JavaLanguageVersion.of(25)
+	}
+}
+
+dependencies {
+	minecraft "com.mojang:minecraft:${project.minecraft_version}"
+
+	// 26.1+ ships completely unobfuscated - there is no obfuscation map for
+	// Mojang (or anyone) to publish anymore, so no `mappings` dependency is
+	// declared here at all. This matches FabricMC/fabric-example-mod's own
+	// build.gradle for this era. Loom just uses the real names directly.
+	implementation "net.fabricmc:fabric-loader:${project.loader_version}"
+	implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
+
+	// Minecraft 26.2 Mod Menu exposes an unobfuscated API and remains optional at runtime.
+	compileOnly "com.terraformersmc:modmenu:${project.modmenu_version}"
+}
+
+processResources {
+	inputs.property "version", project.version
+
+	filesMatching("fabric.mod.json") {
+		expand([version: project.version]) {
+			escapeBackslash.set(true)
+		}
+	}
+}
+
+tasks.withType(JavaCompile).configureEach {
+	it.options.release = 25
+}
+
+jar {
+	from("LICENSE") {
+		rename { "${it}_${project.base.archivesName.get()}" }
+	}
+}
