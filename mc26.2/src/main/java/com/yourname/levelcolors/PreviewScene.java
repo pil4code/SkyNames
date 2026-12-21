@@ -135,6 +135,7 @@ final class PreviewScene {
          g.text(font,Component.literal(title).withStyle(net.minecraft.ChatFormatting.BOLD),x+10,y+5,text(),false);
      }
      private Component target(DisplaySurfaces.Surface surface, long now) {
+        PersonalStyle style=this.style.variant(surface);
         boolean chat = surface == DisplaySurfaces.Surface.CHAT;
         Component message = Component.literal(": " + LevelColorsConfig.preview().sample()).withColor(0xFFFFFF);
         Component label = actualTab != null && PersonalStyle.levelInLabel(actualTab, name) == level
@@ -144,7 +145,7 @@ final class PreviewScene {
             label = levelPart.append(Component.literal("[MVP+] ").withColor(0x55FFFF)).append(targetHead)
                     .append(Component.literal(name).withColor(0x55FFFF)).append(message);
         }
-        if (!style.surfaces().allows(surface)) {
+        if (!this.style.surfaces().allows(surface)) {
             return label;
         }
         if (level >= 0) {

@@ -5,6 +5,7 @@
   "client": [
     "EditBoxAccessor",
     "PlayerNameTagMixin",
+    "PlayerEditMixin",
     "OwnNametagOpacityMixin",
     "ArrivalHudMixin",
     "PlayerTabOverlayMixin",

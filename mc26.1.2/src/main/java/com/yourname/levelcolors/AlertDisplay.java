@@ -34,7 +34,7 @@ public final class AlertDisplay {
                                      AlertOptions options, long now, boolean animated) {
         var result = Component.empty();
         String alias = style.alias().isBlank() ? name : style.alias();
-        if (preference.message().isEmpty() && preference.design().equals(ArrivalDesign.DEFAULT)) preference = options.messageStyle();
+        if (!preference.hasCustomMessage()) preference = options.messageStyle();
         String template = preference.template();
         var design = preference.design();
         var matcher = TOKEN.matcher(template);

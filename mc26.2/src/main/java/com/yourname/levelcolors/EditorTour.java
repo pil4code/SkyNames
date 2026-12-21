@@ -7,8 +7,8 @@ package com.yourname.levelcolors;
  final class EditorTour extends EditorSheet {
      private static final String[] TITLES = {"Style your name", "Choose players and levels", "Save a design"};
      private static final String[] DETAILS = {
-         "Type an alias or keep your real name. Click a letter to style it, or drag across several. The chat, Tab and nametag previews update as you edit.",
-         "My profile stays at the top of Players. Add someone by IGN or UUID, or pick them from the lobby. Levels lets you style a whole range of players.",
+         "Leave IGN blank to keep your name or type an alias. Pick a color for the whole name, or select letters first. Only you see these changes.",
+         "Use Level in Style for your own level. Sample level only changes the preview. Open Players to edit someone else, or Levels to style everyone in a range.",
          "Save applies your edits locally. Open Presets to reuse a look or share its code. Alerts controls what happens when a saved player arrives."
      };
      private final Screen parent;
@@ -34,12 +34,11 @@ package com.yourname.levelcolors;
          for(var line:font.split(Component.literal(DETAILS[step]),panelWidth()-20)) {
              g.text(font,line,x+10,row,SettingsButton.text(),false);row+=11;
          }
-         if(saveFailed) g.text(font,"Could not save tour preference. Try again.",x+10,y+100,SettingsButton.error(),false);
+         if(saveFailed) g.text(font,"Tour preference unsaved. Esc to continue.",x+10,y+100,SettingsButton.error(),false);
          super.extractRenderState(g,mx,my,tick);
      }
      @Override public void onClose() {
-         if(LevelColorsConfig.saveEditorPreferences(true,LevelColorsConfig.reducedMotion())) minecraft.setScreenAndShow(parent);
+         if(saveFailed || LevelColorsConfig.saveEditorPreferences(true,LevelColorsConfig.reducedMotion())) minecraft.setScreenAndShow(parent);
          else saveFailed=true;
      }
  }
- 

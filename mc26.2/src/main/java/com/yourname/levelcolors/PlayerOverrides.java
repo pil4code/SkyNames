@@ -108,7 +108,7 @@ public final class PlayerOverrides {
         PersonalStyle style = own ? LevelColorsConfig.getPersonalStyle() : saved == null ? PersonalStyle.DEFAULT : saved;
         boolean animates = LevelColorsConfig.globalStyling().chroma().animates(own, saved != null);
         long now = animates ? ScreenshotMode.styleTime(System.currentTimeMillis()) : 0L;
-        Component styled = forcedOverhead ? style.styleLabel(original, name, false, now, false)
+        Component styled = forcedOverhead ? style.variant(surface).styleLabel(original, name, false, now, false)
                 : styleOnSurface(original, name, style, surface, now, animates && !ScreenshotMode.active());
         if (StylingDiagnostics.enabled && renderer != null) {
             int level = PersonalStyle.levelInLabel(original, name, surface == Surface.CHAT);
@@ -131,6 +131,6 @@ public final class PlayerOverrides {
 
     private static Component styleOnSurface(Component original, String name, PersonalStyle style, Surface surface,
                                             long now, boolean animate) {
-        return style.surfaces().allows(surface) ? style.styleLabel(original, name, surface == Surface.CHAT, now, animate) : original;
+        return style.surfaces().allows(surface) ? style.variant(surface).styleLabel(original, name, surface == Surface.CHAT, now, animate) : original;
     }
 }

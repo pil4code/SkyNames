@@ -76,7 +76,7 @@ final class GradientScreen extends EditorSheet {
         addRenderableWidget(EditorControls.action("Cancel","Discard gradient edits",EditorControls.Kind.SECONDARY,
                 right-126,y+210,60,18,this::onClose));
         addRenderableWidget(EditorControls.action("Apply","Apply to the current draft",EditorControls.Kind.PRIMARY,
-                right-62,y+210,62,18,()->{apply.accept(gradient()); minecraft.setScreenAndShow(parent);}));
+                right-62,y+210,62,18,()->{if(parent instanceof PersonalStyleScreen editor) editor.rememberGradient(gradient()); apply.accept(gradient()); minecraft.setScreenAndShow(parent);}));
         preview=gradient();
     }
 

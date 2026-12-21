@@ -31,6 +31,7 @@ public final class LevelColorsConfig {
 
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final String FILE_NAME = "skyblock-level-colors.json";
+    static StyleLibrary library=StyleLibrary.EMPTY;
     private static PersonalStyle personalStyle = PersonalStyle.DEFAULT;
     private static boolean showOwnNametag = true;
     private static boolean hideEditorPreview;
@@ -63,6 +64,7 @@ public final class LevelColorsConfig {
             try (Reader reader = Files.newBufferedReader(path, StandardCharsets.UTF_8)) {
                 Data data = GSON.fromJson(reader, Data.class);
                 if (data != null && data.tiers != null) {
+                    library=data.library==null?StyleLibrary.EMPTY:data.library;
                     showOwnNametag = data.showOwnNametag;
                     hideEditorPreview = data.hideEditorPreview;
                     theme = data.theme == null ? EditorTheme.DARK : data.theme;
@@ -86,6 +88,7 @@ public final class LevelColorsConfig {
                         });
                     }
                     playerStyles = Collections.unmodifiableMap(loaded);
+                    linkedPlayers=library.resolve(playerStyles);
                     arrivalPreferences = arrivalsFor(loaded, data.arrivalPreferences == null ? Map.of() : data.arrivalPreferences);
                     Map<String, TextGradient> presets = new LinkedHashMap<>();
                     if (data.gradientPresets != null) {
@@ -147,6 +150,7 @@ public final class LevelColorsConfig {
                                  List<LevelColorUtil.Tier> tiers, Map<String, DesignPreset> designs) {
         Path path = configPath();
         Data data = new Data();
+        data.library=library;
         data.tiers = tiers;
         data.personalStyle = own;
         data.showOwnNametag = showOwnNametag;
@@ -328,7 +332,9 @@ public final class LevelColorsConfig {
         return false;
     }
 
-    public static Map<String, PersonalStyle> getPlayerStyles() {
+    private static Map<String,PersonalStyle> linkedPlayers=Map.of();
+    public static Map<String, PersonalStyle> getPlayerStyles() {return linkedPlayers;}
+    static Map<String, PersonalStyle> individualStyles() {
         return playerStyles;
     }
 
@@ -404,6 +410,7 @@ public final class LevelColorsConfig {
         }
         personalStyle = own;
         playerStyles = Collections.unmodifiableMap(new LinkedHashMap<>(others));
+        linkedPlayers=library.resolve(playerStyles);
         return true;
     }
 
@@ -428,6 +435,7 @@ public final class LevelColorsConfig {
         AlertOptions alertOptions;
         int cheeseProtocolBest;
         GlobalStyling globalStyling;
+        StyleLibrary library;
         CameraPreferences camera;
         PreviewPreferences preview;
         List<LevelColorUtil.Tier> tiers = new ArrayList<>();

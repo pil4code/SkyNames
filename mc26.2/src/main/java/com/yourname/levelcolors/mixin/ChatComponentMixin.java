@@ -16,8 +16,6 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 
 import java.util.List;
-import java.util.HashMap;
-import java.util.Map;
 
 @Mixin(ChatComponent.class)
 public class ChatComponentMixin {
@@ -31,24 +29,10 @@ public class ChatComponentMixin {
         if (!PersonalStyle.isSkyBlock(Minecraft.getInstance())) {
             return split.call(message, font, width);
         }
-        Map<String, String> insertions = new HashMap<>();
-        Component marked = PersonalStyle.markChatName(message.content(), (name, style) -> {
-            String marker = ChatNameClick.PREFIX + name + ":" + insertions.size();
-            insertions.put(marker, style.getInsertion());
-            return style.withInsertion(marker);
+        return ChatNameClick.lines(message.content(), PlayerOverrides::styleChat, text -> {
+            if (text == message.content()) return split.call(message, font, width);
+            var copy = new GuiMessage(message.addedTime(), text, message.signature(), message.source(), message.tag());
+            return ChatNameClick.picking ? copy.splitLines(font, width) : split.call(copy, font, width);
         });
-        if (marked == message.content()) {
-            return split.call(message, font, width);
-        }
-        Component styled = PlayerOverrides.styleChat(marked);
-        GuiMessage display = new GuiMessage(message.addedTime(), styled, message.signature(), message.source(), message.tag());
-        return split.call(display, font, width).stream().map(PersonalStyle::animateChat)
-                .<FormattedCharSequence>map(line -> sink -> line.accept((index, style, codePoint) -> {
-                    String insertion = style.getInsertion();
-                    if (insertions.containsKey(insertion) && !ChatNameClick.picking) {
-                        style = style.withInsertion(insertions.get(insertion));
-                    }
-                    return sink.accept(index, style, codePoint);
-                })).toList();
     }
 }

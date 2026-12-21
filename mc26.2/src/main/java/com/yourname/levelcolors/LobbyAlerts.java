@@ -79,7 +79,7 @@ final class LobbyAlerts {
                 if (output == Mode.OFF) continue;
                 boolean chat = output == Mode.CHAT || output == Mode.BOTH;
                 boolean hud = output == Mode.HUD || output == Mode.BOTH;
-                boolean custom = !preference.message().isBlank() || !preference.design().equals(ArrivalDesign.DEFAULT);
+                boolean custom = preference.hasCustomMessage();
                 if (initialScan) {
                     if (options.summary()) {
                         if (chat) chatCount++;
@@ -100,7 +100,8 @@ final class LobbyAlerts {
         previous.clear();
         previous.addAll(current);
         if (warmup > 0) warmup--;
-        if (options.grouped()) {
+        // The fixed group sentence would discard an inherited custom template or design.
+        if (options.grouped() && !options.messageStyle().hasCustomMessage()) {
             var standard = overlays.stream().filter(alert -> !alert.custom()).toList();
             if (standard.size() > 1) {
                 AlertDisplay.overlay(prefix(group(standard, options)), options);

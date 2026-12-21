@@ -11,6 +11,7 @@ import static com.yourname.levelcolors.SettingsButton.*;
 final class PlayersScreen extends WorkspacePage {
     private String query="",error="";
     private int page;
+    private List<String> displayedKeys = List.of();
     private final List<SettingsButton> rows=new ArrayList<>();
     private SettingsButton previous,next;
     PlayersScreen(PersonalStyleScreen owner) { super(Component.literal("Players"),owner,1); }
@@ -21,14 +22,16 @@ final class PlayersScreen extends WorkspacePage {
         int x=x()+10,y=sheetTop(),w=w()-20;
         navigation(x-6,y,w+12);
         EditBox search=new EditBox(font,x,y+105,w,17,Component.literal("Search saved players"));
+        search.setMaxLength(64);
         search.setValue(query);
         search.setHint(Component.literal("Search by IGN, alias or UUID"));
         addRenderableWidget(search);
         addRenderableWidget(new SettingsButton("My profile",x,y+128,w,18,b->edit(null)));
+        addRenderableWidget(new SettingsButton("Groups",x+w-66,y+82,66,18,b->minecraft.setScreenAndShow(new StudioScreen(workspace,3))));
         rows.clear();
         for(int i=0;i<4;i++) {
             int index=i;
-            rows.add(addRenderableWidget(new SettingsButton("",x,y+150+i*19,w,17,b->edit(matches().get(page*4+index)))));
+            rows.add(addRenderableWidget(new SettingsButton("",x,y+150+i*19,w,17,b->edit(displayedKeys.get(page*4+index)))));
         }
         previous=addRenderableWidget(new SettingsButton("Previous",x,y+228,65,16,b->{page--;refresh();}));
         next=addRenderableWidget(new SettingsButton("Next",x+w-55,y+228,55,16,b->{page++;refresh();}));
@@ -45,19 +48,22 @@ final class PlayersScreen extends WorkspacePage {
         refresh();
     }
     private List<String> matches() {
-        String needle=query.toLowerCase(Locale.ROOT);
+        String needle=query.strip().toLowerCase(Locale.ROOT);
+        if (needle.matches("[a-f0-9]{32}")) needle = PlayerOverrides.key(needle);
+        final String filter = needle;
         return workspace.profiles().entrySet().stream().filter(e->(e.getKey()+" "+
-                PlayerOverrides.knownName(minecraft,e.getKey())+" "+e.getValue().alias()).toLowerCase(Locale.ROOT).contains(needle))
+                java.util.Objects.toString(PlayerOverrides.knownName(minecraft,e.getKey()),"")+" "+e.getValue().alias()).toLowerCase(Locale.ROOT).contains(filter))
                 .map(java.util.Map.Entry::getKey).toList();
     }
     private void refresh() {
         var keys=matches();page=Math.clamp(page,0,Math.max(0,(keys.size()-1)/4));
+        displayedKeys = keys;
         for(int i=0;i<rows.size();i++){
             int j=page*4+i;var b=rows.get(i);
             b.visible=j<keys.size();
             if(b.visible){
                 String key=keys.get(j),name=java.util.Objects.toString(PlayerOverrides.knownName(minecraft,key),key);
-                b.setMessage(workspace.profiles().get(key).preview(name,-1,System.currentTimeMillis()));
+                b.setMessage(workspace.displayed(key).preview(name,-1,System.currentTimeMillis()));
                 b.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal(key)));
             }
         }
@@ -72,7 +78,7 @@ final class PlayersScreen extends WorkspacePage {
          g.text(font,"Add a player",x()+10,y+32,accent(),false);
          g.text(font,"Saved profiles",x()+10,y+89,text(),false);
          if(!rows.getFirst().visible) g.text(font,query.isBlank()?"Add a player to give them a local style.":"No matching players.",x()+12,y+157,muted(),false);
-        g.text(font,"Alt+click a player name in chat to edit it.",x()+12,y+249,muted(),false);
+        g.text(font,"Alt+click in chat or Alt+right-click a player.",x()+12,y+249,muted(),false);
         if(error!=null && !error.isBlank()) g.fill(x()+9,y+246,x()+w()-9,y+261,shell());
         if(error!=null) g.text(font,error,x()+12,y+249,error(),false);
         super.extractRenderState(g,mx,my,tick);

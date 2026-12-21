@@ -14,8 +14,8 @@ public record TextGradient(List<Integer> colors, Motion motion, Speed speed, boo
 
     private static final class ChatColor extends WeakReference<TextColor> {
         final int rgb;
-        final Glyph glyph;
-        ChatColor(TextColor color, Glyph glyph) {
+        final java.util.function.LongFunction<TextColor> glyph;
+        ChatColor(TextColor color, java.util.function.LongFunction<TextColor> glyph) {
             super(color, EXPIRED);
             rgb = color.getValue();
             this.glyph = glyph;
@@ -114,7 +114,7 @@ public record TextGradient(List<Integer> colors, Motion motion, Speed speed, boo
                 | channel(from, to, mix);
     }
 
-    synchronized private static TextColor marker(Glyph glyph) {
+    static synchronized TextColor marker(java.util.function.LongFunction<TextColor> glyph) {
         ChatColor expired;
         while ((expired = (ChatColor) EXPIRED.poll()) != null) CHAT_COLORS.remove(expired.rgb, expired);
         TextColor color = TextColor.fromRgb(nextMarker++);
@@ -123,14 +123,14 @@ public record TextGradient(List<Integer> colors, Motion motion, Speed speed, boo
     }
 
     TextColor tint(int index, int length, long now, boolean chat) {
-        return chat && motion != Motion.STATIC ? marker(new Glyph(this, index, length))
+        return chat && motion != Motion.STATIC ? marker(t -> tint(index,length,t,false))
                 : TextColor.fromRgb(colorAt(index, length, now));
     }
 
     static synchronized TextColor resolve(TextColor color, long now) {
         if (color == null) return null;
         ChatColor marker = CHAT_COLORS.get(color.getValue());
-        return marker == null || marker.get() != color ? color : marker.glyph.tint(now, false);
+        return marker == null || marker.get() != color ? color : marker.glyph.apply(now);
     }
 
     private static int channel(int from, int to, double mix) {

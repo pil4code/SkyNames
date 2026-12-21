@@ -26,6 +26,10 @@ record ArrivalPreference(Channel channel, String message, Integer cooldown, Arri
         return channel == Channel.INHERIT ? fallback : LobbyAlerts.Mode.valueOf(channel.name());
     }
 
+    boolean hasCustomMessage() {
+        return !message.isEmpty() || !design.equals(ArrivalDesign.DEFAULT);
+    }
+
     String template() { return message.isBlank() ? "{name} appeared in the lobby" : message; }
 
     enum Channel {

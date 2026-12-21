@@ -103,6 +103,12 @@ public final class TextStyleUtil {
     static MutableComponent styleRange(Component original, int start, int end, String replacementText,
                                        UnaryOperator<Style> transform, TextGradient gradient,
                                        Map<Integer, GlyphStyle> characters, TextColor chromaTint, long now, boolean chat) {
+        return styleRange(original,start,end,replacementText,transform,gradient,characters,chromaTint,now,chat,Lettering.NONE);
+    }
+
+    static MutableComponent styleRange(Component original, int start, int end, String replacementText,
+                                      UnaryOperator<Style> transform, TextGradient gradient,
+                                      Map<Integer,GlyphStyle> characters, TextColor chromaTint, long now, boolean chat, Lettering letters) {
         MutableComponent result = Component.empty();
         int[] pos = {0};
         boolean[] replaced = {false};
@@ -130,13 +136,20 @@ public final class TextStyleUtil {
                 }
                 if (replacementText == null) {
                     appendStyled(result, contents.substring(overlapStart - segStart, overlapEnd - segStart),
-                            transform.apply(style), gradient, characters, chromaTint, glyph, glyphCount, now, chat);
+                            transform.apply(styleAt(contents, overlapStart - segStart, style)), gradient, characters, chromaTint, glyph, glyphCount, now, chat, letters);
                 } else if (!replaced[0]) {
-                    appendStyled(result, replacementText, transform.apply(style), gradient, characters, chromaTint, glyph, glyphCount, now, chat);
+                    appendStyled(result, replacementText, transform.apply(styleAt(contents, overlapStart - segStart, style)), gradient, characters, chromaTint, glyph, glyphCount, now, chat, letters);
                     replaced[0] = true;
                 }
                 if (overlapEnd < segEnd) {
-                    result.append(Component.literal(contents.substring(overlapEnd - segStart)).setStyle(style));
+
+                    int cut = overlapEnd - segStart;
+                    Style inherited = styleAt(contents, cut, style);
+                    // A legacy reset must restore the original run, not the inherited tint.
+                    int reset = cut;
+                    while (reset < contents.length() && !contents.regionMatches(true, reset, "§r", 0, 2)) reset++;
+                    if (cut < reset) result.append(Component.literal(contents.substring(cut, reset)).setStyle(inherited));
+                    if (reset < contents.length()) result.append(Component.literal(contents.substring(reset)).setStyle(style));
                 }
             }
             return java.util.Optional.empty();
@@ -145,10 +158,24 @@ public final class TextStyleUtil {
         return result;
     }
 
+    // Inline formatting belongs to a single literal. Carry it across a new
+    // component boundary without leaking a replacement color into the suffix.
+    private static Style styleAt(String contents, int cut, Style base) {
+        int first = contents.indexOf('§');
+        if (first < 0 || first >= cut) return base;
+        Style[] active = {base};
+        net.minecraft.util.StringDecomposer.iterateFormatted(contents.substring(0, cut) + " ", base,
+                (index, style, point) -> {
+                    if (index == cut) active[0] = style;
+                    return true;
+                });
+        return active[0];
+    }
+
     private static void appendStyled(MutableComponent result, String text, Style style, TextGradient gradient,
                                      Map<Integer, GlyphStyle> characters, TextColor chromaTint,
-                                     int[] glyph, int glyphCount, long now, boolean chat) {
-        if (gradient == null && characters.isEmpty()) {
+                                     int[] glyph, int glyphCount, long now, boolean chat, Lettering letters) {
+        if (gradient == null && characters.isEmpty() && letters.motion()==0) {
             result.append(Component.literal(text).setStyle(style));
             return;
         }
@@ -157,8 +184,16 @@ public final class TextStyleUtil {
             int index = glyph[0]++;
             Style color = gradient == null ? style : style.withColor(gradient.tint(index, glyphCount, now, chat));
             GlyphStyle character = characters.get(index);
-            result.append(Component.literal(text.substring(offset, end))
-                    .setStyle(character == null ? color : character.apply(color, chromaTint, now, chat)));
+            if (character != null) color = character.apply(color, chromaTint, now, chat);
+            if (letters.motion()!=0) {
+                TextColor base = color.getColor();
+                java.util.function.LongFunction<TextColor> effect = time -> {
+                    TextColor resolved = PersonalStyle.liveTint(base,time);
+                    return TextColor.fromRgb(letters.animate(resolved==null?0xffffff:resolved.getValue(),index,time));
+                };
+                color=color.withColor(chat ? TextGradient.marker(effect) : effect.apply(now));
+            }
+            result.append(Component.literal(text.substring(offset, end)).setStyle(color));
             offset = end;
         }
     }

@@ -14,7 +14,35 @@ import java.util.regex.Pattern;
 
 public record PersonalStyle(String alias, String color, boolean chroma, boolean bold, boolean italic,
                             boolean underline, boolean strikethrough, LevelAppearance levelAppearance,
-                            TextGradient nameGradient, Map<Integer, GlyphStyle> nameCharacters, DisplaySurfaces surfaces) {
+                            TextGradient nameGradient, Map<Integer, GlyphStyle> nameCharacters, DisplaySurfaces surfaces,
+                            Lettering ignLook, Lettering levelLook, Map<DisplaySurfaces.Surface,PersonalStyle> variants) {
+    public PersonalStyle(String alias,String color,boolean chroma,boolean bold,boolean italic,boolean underline,
+                         boolean strikethrough,LevelAppearance level,TextGradient gradient,Map<Integer,GlyphStyle> chars,DisplaySurfaces surfaces) {
+        this(alias,color,chroma,bold,italic,underline,strikethrough,level,gradient,chars,surfaces,null,null,null);
+    }
+
+    PersonalStyle forMember(PersonalStyle old) {
+        var copies=new java.util.EnumMap<DisplaySurfaces.Surface,PersonalStyle>(DisplaySurfaces.Surface.class);
+        variants.forEach((surface,value)->copies.put(surface,value.forMember(old.variant(surface))));
+        var display=new DisplaySurfaces(surfaces.tab()&&old.surfaces().tab(),surfaces.chat()&&old.surfaces().chat(),
+                surfaces.overhead()&&old.surfaces().overhead());
+        return new PersonalStyle(alias.isEmpty()?old.alias():alias,color,chroma,bold,italic,underline,strikethrough,levelAppearance,
+                nameGradient,nameCharacters,display,ignLook,levelLook,copies);
+    }
+
+    PersonalStyle variant(DisplaySurfaces.Surface surface) {
+        return surface==null ? this : variants.getOrDefault(surface,this);
+    }
+
+    PersonalStyle variants(Map<DisplaySurfaces.Surface,PersonalStyle> map) {
+        return new PersonalStyle(alias,color,chroma,bold,italic,underline,strikethrough,levelAppearance,
+                nameGradient,nameCharacters,surfaces,ignLook,levelLook,map);
+    }
+
+    static TextColor liveTint(TextColor base,long now) {
+        return base==CHAT_CHROMA ? TextColor.fromRgb(LevelColorUtil.chromaColor(now)) : TextGradient.resolve(base,now);
+    }
+
     public static final PersonalStyle DEFAULT = new PersonalStyle("", "", false, false, false);
     private static final String DECORATION = "(?:§.|[^A-Za-z0-9_\\[\\]:])*";
     private static final Pattern PLAYER_LABEL = Pattern.compile(
@@ -86,6 +114,9 @@ public record PersonalStyle(String alias, String color, boolean chroma, boolean 
     }
 
     public PersonalStyle {
+        ignLook=ignLook==null?Lettering.NONE:ignLook;
+        levelLook=levelLook==null?Lettering.NONE:levelLook;
+        variants=variants==null?Map.of():Map.copyOf(variants);
         String raw = alias == null ? "" : alias;
         alias = raw.strip();
         nameCharacters = GlyphStyle.forTrimmedText(nameCharacters, raw, alias);
@@ -124,7 +155,7 @@ public record PersonalStyle(String alias, String color, boolean chroma, boolean 
 
     PersonalStyle withSurfaces(DisplaySurfaces display) {
         return new PersonalStyle(alias, color, chroma, bold, italic, underline, strikethrough,
-                levelAppearance, nameGradient, nameCharacters, display);
+                levelAppearance, nameGradient, nameCharacters, display, ignLook, levelLook, variants);
     }
 
     TextEffects nameEffects() {
@@ -137,10 +168,10 @@ public record PersonalStyle(String alias, String color, boolean chroma, boolean 
                     levelAppearance.replacement(), levelAppearance.color(), false, levelAppearance.effects(), gradient,
                     levelAppearance.characters());
             return new PersonalStyle(alias, color, chroma, bold, italic, underline, strikethrough, appearance,
-                    nameGradient, nameCharacters, surfaces);
+                    nameGradient, nameCharacters, surfaces, ignLook, levelLook, variants);
         }
         return new PersonalStyle(alias, color, false, bold, italic, underline, strikethrough, levelAppearance,
-                gradient, nameCharacters, surfaces);
+                gradient, nameCharacters, surfaces, ignLook, levelLook, variants);
     }
 
     PersonalStyle withCharacterGradient(boolean level, int from, int to, TextGradient gradient) {
@@ -149,10 +180,10 @@ public record PersonalStyle(String alias, String color, boolean chroma, boolean 
                     levelAppearance.chroma(), levelAppearance.effects(), levelAppearance.gradient(),
                     GlyphStyle.gradient(levelAppearance.characters(), from, to, gradient));
             return new PersonalStyle(alias, color, chroma, bold, italic, underline, strikethrough,
-                    appearance, nameGradient, nameCharacters, surfaces);
+                    appearance, nameGradient, nameCharacters, surfaces, ignLook, levelLook, variants);
         }
         return new PersonalStyle(alias, color, chroma, bold, italic, underline, strikethrough,
-                levelAppearance, nameGradient, GlyphStyle.gradient(nameCharacters, from, to, gradient), surfaces);
+                levelAppearance, nameGradient, GlyphStyle.gradient(nameCharacters, from, to, gradient), surfaces, ignLook, levelLook, variants);
     }
 
     public static boolean isSkyBlock(Minecraft client) {
@@ -194,14 +225,18 @@ public record PersonalStyle(String alias, String color, boolean chroma, boolean 
                 TextColor tint = levelAppearance.tint(phase, animatedChat ? CHAT_CHROMA : null);
                 String replacement = levelAppearance.replacement();
                 if (replacement.isEmpty() && tint == null && levelAppearance.effects().equals(TextEffects.NONE)
-                        && levelAppearance.gradient() == null) {
+                        && levelAppearance.gradient() == null && levelLook.equals(Lettering.NONE)) {
                     return result;
                 }
-                String display = replacement.isEmpty() ? digits : replacement;
-                return TextStyleUtil.styleRange(result, prefix.start(1), prefix.end(1), display,
+                String display = levelLook.convert(replacement.isEmpty() ? digits : replacement);
+                if (levelLook.frame()!=0) {
+                    result=TextStyleUtil.styleRange(result,prefix.end()-1,prefix.end(),levelLook.edge(1),s->s);
+                }
+                result = TextStyleUtil.styleRange(result, prefix.start(1), prefix.end(1), display,
                         style -> levelAppearance.effects().apply(tint == null ? style : style.withColor(tint)),
                         levelAppearance.gradient(), levelAppearance.characters(),
-                        levelAppearance.characters().isEmpty() ? null : chromaTint(phase, animatedChat), phase, animatedChat);
+                        levelAppearance.characters().isEmpty() ? null : chromaTint(phase, animatedChat), phase, animatedChat, levelLook);
+                return levelLook.frame()==0 ? result : TextStyleUtil.styleRange(result,prefix.start(),prefix.start()+1,levelLook.edge(0),s->s);
             }
             LevelColorUtil.Tier tier = LevelColorUtil.tierForLevel(level);
             if (tier != null) {
@@ -223,7 +258,7 @@ public record PersonalStyle(String alias, String color, boolean chroma, boolean 
         if (level < 0) {
             String replacement = levelAppearance.enabled() ? levelAppearance.replacement() : "";
             TextColor color = levelAppearance.enabled() ? levelAppearance.tint(now, null) : null;
-            var number = Component.literal(replacement.isEmpty() ? "?" : replacement);
+            var number = Component.literal(levelLook.convert(replacement.isEmpty() ? "?" : replacement));
             if (color != null) {
                 number.withStyle(style -> style.withColor(color));
             }
@@ -232,11 +267,12 @@ public record PersonalStyle(String alias, String color, boolean chroma, boolean 
             }
             Component name = applyName(Component.literal(username).withColor(0xF2F5FF), 0, username.length(), now);
             Component levelText = levelAppearance.enabled()
-                    && (levelAppearance.gradient() != null || !levelAppearance.characters().isEmpty())
+                    && (levelLook.motion()!=0 || levelAppearance.gradient() != null || !levelAppearance.characters().isEmpty())
                     ? TextStyleUtil.styleRange(number, 0, number.getString().length(), null,
                     java.util.function.UnaryOperator.identity(), levelAppearance.gradient(), levelAppearance.characters(),
-                    levelAppearance.characters().isEmpty() ? null : chromaTint(now, false), now, false) : number;
-            return Component.literal("[").withColor(0xA5B3CC).append(levelText).append("] ").append(name);
+                    levelAppearance.characters().isEmpty() ? null : chromaTint(now, false), now, false, levelLook) : number;
+            Lettering frame=levelAppearance.enabled()?levelLook:Lettering.NONE;
+            return Component.literal(frame.edge(0)).withColor(0xA5B3CC).append(levelText).append(frame.edge(1)+" ").append(name);
         }
         Component label = Component.literal("[" + level + "] ").withColor(0xA5B3CC)
                 .append(Component.literal(username).withColor(0xF2F5FF));
@@ -262,9 +298,11 @@ public record PersonalStyle(String alias, String color, boolean chroma, boolean 
     private Component applyName(Component original, int start, int end, long now, boolean chat, String replacement) {
         TextEffects effects = nameEffects();
         if (alias.isEmpty() && color.isEmpty() && !chroma && effects.equals(TextEffects.NONE)
-                && nameGradient == null && nameCharacters.isEmpty()) {
+                && nameGradient == null && nameCharacters.isEmpty() && ignLook.equals(Lettering.NONE)) {
             return original;
         }
+        if (ignLook.font()!=0) replacement=ignLook.convert(replacement==null?
+                TextStyleUtil.renderedString(original).substring(start,end):replacement);
         TextColor tint = chroma ? chromaTint(now, chat)
                 : !color.isEmpty() && hasValidColor() ? TextColor.fromRgb(Integer.parseInt(color, 16)) : null;
         return TextStyleUtil.styleRange(original, start, end, replacement, style -> {
@@ -272,6 +310,6 @@ public record PersonalStyle(String alias, String color, boolean chroma, boolean 
                 style = style.withColor(tint);
             }
             return effects.apply(style);
-        }, nameGradient, nameCharacters, nameCharacters.isEmpty() ? null : chromaTint(now, chat), now, chat);
+        }, nameGradient, nameCharacters, nameCharacters.isEmpty() ? null : chromaTint(now, chat), now, chat, ignLook);
     }
 }

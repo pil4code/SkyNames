@@ -35,7 +35,7 @@ public class PersonalStyleScreen extends WorkspacePage {
      private int glyphAnchor = -1;
      private boolean selectingGlyphs;
      private final Screen parent;
-    private final Map<String, PersonalStyle> playerDrafts = new LinkedHashMap<>(LevelColorsConfig.getPlayerStyles());
+    private final Map<String, PersonalStyle> playerDrafts = new LinkedHashMap<>(LevelColorsConfig.individualStyles());
     private PersonalStyle ownDraft = LevelColorsConfig.getPersonalStyle();
     private String selectedPlayer;
     private int playerPage;
@@ -55,8 +55,88 @@ public class PersonalStyleScreen extends WorkspacePage {
     private Map<Integer, GlyphStyle> levelCharacters = Map.of();
     private DisplaySurfaces surfaces = DisplaySurfaces.ALL;
     private boolean editingLevel;
+    private Lettering ignLook=Lettering.NONE,levelLook=Lettering.NONE;
+    private DisplaySurfaces.Surface targetSurface;
+    private PersonalStyle shared;
+    private final Map<DisplaySurfaces.Surface,PersonalStyle> separate=new java.util.EnumMap<>(DisplaySurfaces.Surface.class);
+    final List<String> recentColors=new ArrayList<>(LevelColorsConfig.library.colors());
+    final List<TextGradient> recentGradients=new ArrayList<>(LevelColorsConfig.library.gradients());
+    final Map<String,List<String>> groups=new LinkedHashMap<>(LevelColorsConfig.library.groups());
+    final Map<String,PersonalStyle> designs=new LinkedHashMap<>(LevelColorsConfig.library.designs());
+    private boolean isGroup(){return selectedPlayer!=null && selectedPlayer.startsWith(":");}
+    void editGroup(String group){
+        storeDraft();
+        selectedPlayer=":"+group;
+        editingLevel=false;
+        loadWhole(designs.getOrDefault(group,PersonalStyle.DEFAULT));
+        sampleLevel=339;
+        sampleInput="339";
+        saveError=null;
+    }
+    void deleteGroup(String group){
+        groups.remove(group);
+        designs.remove(group);
+        histories.remove(":"+group);
+        if((":"+group).equals(selectedPlayer)) loadProfile(null);
+    }
+    private static <T> void remember(List<T> items,T item,int limit) {
+        items.remove(item); items.addFirst(item);
+        if(items.size()>limit) items.removeLast();
+    }
+    private void loadWhole(PersonalStyle profile) {
+        targetSurface=null;
+        separate.clear();
+        separate.putAll(profile.variants());
+        shared=profile.variants(Map.of());
+        loadFields(shared);
+    }
+    PersonalStyle whole() {
+        if(targetSurface==null) shared=currentStyle();
+        else separate.put(targetSurface,currentStyle());
+        return shared.withSurfaces(surfaces).variants(separate);
+    }
+    void switchTarget(DisplaySurfaces.Surface surface,boolean unlink) {
+        whole();
+        if(!unlink && surface!=null) separate.remove(surface);
+        targetSurface=unlink?surface:null;
+        loadFields(separate.getOrDefault(targetSurface,shared).withSurfaces(surfaces));
+        histories.remove(selectedPlayer);
+    }
+    String targetLabel() {return targetSurface==null?"Shared":targetSurface==DisplaySurfaces.Surface.OVERHEAD?"Nametag":targetSurface==DisplaySurfaces.Surface.CHAT?"Chat":"Tab";}
+    boolean levelMode(){ return editingLevel; }
+    Lettering look(){return editingLevel?levelLook:ignLook;}
+    void look(Lettering value) {
+        if(editingLevel){levelLook=value;levelOverride=true;}else ignLook=value;
+    }
+    void symbol(String symbol) {
+        String value=editingLevel?levelText:alias;
+        if(value.isEmpty()) value=editingLevel?(sampleLevel<0?"":sampleInput):java.util.Objects.toString(profileName(),"");
+        if(value.length()+symbol.length()>(editingLevel?24:32))return;
+        if(editingLevel){levelText=value+symbol;levelOverride=true;}else alias=value+symbol;
+    }
+    void recent(String hex){applyColor(hex);remember(recentColors,hex,10);}
+    void rememberGradient(TextGradient g){remember(recentGradients,g,5);}
+    void recent(TextGradient g){loadFields(currentStyle().withGradient(editingLevel,g));remember(recentGradients,g,5);}
+    PersonalStyle source(String key){return key==null?ownDraft:playerDrafts.get(key);}
+    String selected(){return selectedPlayer;}
+    String linkedGroup(String key) {
+        if(key!=null) for(var e:groups.entrySet())
+            if(designs.containsKey(e.getKey()) && e.getValue().contains(key))return e.getKey();
+        return null;
+    }
+    PersonalStyle displayed(String key) {
+        String group=linkedGroup(key);
+        return group==null?source(key):designs.get(group).forMember(source(key));
+    }
+    void copyLook(String key){
+        PersonalStyle from=key==null?source(null):displayed(key);
+        loadFields(from.variant(targetSurface).withSurfaces(surfaces));
+    }
+    Component example(){return currentStyle().preview(java.util.Objects.toString(profileName(),"Player"),sampleLevel,System.currentTimeMillis());}
+
     private int sampleLevel;
     private String sampleInput;
+    private boolean tourOffered;
     private SettingsButton saveButton;
     private SettingsButton levelUseButton;
     private EditBox styleField;
@@ -84,10 +164,11 @@ public class PersonalStyleScreen extends WorkspacePage {
     public PersonalStyleScreen(Screen parent) {
         super(Component.literal("SkyNames"),parent,0);
         this.parent = parent;
-        loadFields(ownDraft);
+        loadWhole(ownDraft);
     }
 
     private void loadFields(PersonalStyle style) {
+        ignLook=style.ignLook();levelLook=style.levelLook();
         alias = style.alias();
         color = style.color();
         chroma = style.chroma();
@@ -118,13 +199,18 @@ public class PersonalStyleScreen extends WorkspacePage {
         int top = panelTop();
          int left = editorLeft(), right = editorRight();
          navigation(panelLeft()+4, navY(), panelWidth()-8);
-         scene = LevelColorsConfig.previewExpanded() ? new PreviewScene(profileName(), selectedPlayer) : null;
+         scene = LevelColorsConfig.previewExpanded() ? new PreviewScene(profileName(), isGroup()?null:selectedPlayer) : null;
          TextGradient current = editingLevel ? levelGradient : nameGradient;
          inlineGradient = current == null ? null : new GradientBar(current);
          onScrollLayout();
          EditBox sample = field("Preview level", right - 42, top + editorY(55), 42, 4, sampleInput);
         sample.setHint(Component.literal("?"));
+        sample.setTooltip(Tooltip.create(Component.literal("Preview only. Choose Level to change the displayed level.")));
         sample.setResponder(value -> {
+            if (!value.matches("[0-9]{0,4}")) {
+                sample.setValue(sampleInput);
+                return;
+            }
             sampleInput = value;
             if (validSample()) {
                 sampleLevel = value.isEmpty() ? -1 : Integer.parseInt(value);
@@ -148,17 +234,22 @@ public class PersonalStyleScreen extends WorkspacePage {
          addRenderableWidget(new SettingsButton("Cancel", right - 108, top + editorY(311), 52, 18, button -> onClose()));
         saveButton = addRenderableWidget(new SettingsButton("Save", right - 52, top + editorY(311), 52, 18, button -> {
             storeDraft();
+            TextGradient finalGradient=editingLevel?levelGradient:nameGradient;
+            if(finalGradient!=null && !recentGradients.contains(finalGradient)) rememberGradient(finalGradient);
+            var previous=LevelColorsConfig.library;
+            LevelColorsConfig.library=new StyleLibrary(recentColors,recentGradients,groups,designs);
             if (LevelColorsConfig.saveProfiles(ownDraft, playerDrafts, arrivalDrafts)) {
                 minecraft.gui.hud.getChat().rescaleChat();
                 minecraft.setScreenAndShow(parent);
             } else {
+                LevelColorsConfig.library=previous;
                 saveError = "Save failed";
             }
         }));
         var chaos = addRenderableWidget(new SettingsButton("⚄", left + (selectedPlayer == null ? 0 : 53),
                 top + editorY(311), 43, 18, button -> randomizeStyle()));
         chaos.setTooltip(Tooltip.create(Component.literal("Randomize style · Ctrl+Z to undo")));
-        if (selectedPlayer != null) {
+        if (selectedPlayer != null && !isGroup()) {
             var arrival = new SettingsButton("Arrival alert", left+64, top+editorY(57), Math.min(128,right-left-112), 18, button -> {
                 String key = selectedPlayer;
                 String name = profileName();
@@ -171,9 +262,10 @@ public class PersonalStyleScreen extends WorkspacePage {
             addRenderableWidget(new SettingsButton("Remove", left, top + editorY(311), 49, 18, button -> {
                 histories.remove(selectedPlayer);
                 playerDrafts.remove(selectedPlayer);
+                groups.replaceAll((g,list)->list.stream().filter(k->!k.equals(selectedPlayer)).toList());
                 arrivalDrafts.remove(selectedPlayer);
                 selectedPlayer = null;
-                loadFields(ownDraft);
+                loadWhole(ownDraft);
                 sampleInput = null;
                 rebuild();
             }));
@@ -183,6 +275,8 @@ public class PersonalStyleScreen extends WorkspacePage {
              loadFields(new DesignPreset(scope,PersonalStyle.DEFAULT).applyTo(currentStyle()));
              rebuild();
          }));
+         addRenderableWidget(new SettingsButton("More · "+targetLabel(),left+(right-left)*2/3+2,top+editorY(84),(right-left)/3-2,18,
+                 b->minecraft.setScreenAndShow(new StudioScreen(this,0))));
          saveButton.setSelected(true);
         updateSave();
         pinFooter("⚄","Remove","Cancel","Save");
@@ -218,7 +312,7 @@ public class PersonalStyleScreen extends WorkspacePage {
         int editorWidth = right - left;
 
         EditorControls.tabs(List.of("IGN", "Level"), editingLevel ? 1 : 0, left, top + editorY(84),
-                editorWidth, 18, this::addRenderableWidget, index -> switchStyle(index == 1));
+                editorWidth*2/3, 18, this::addRenderableWidget, index -> switchStyle(index == 1));
 
         effectButtons.clear();
         for (int index = 0; index < EFFECTS.length; index++) {
@@ -294,6 +388,7 @@ public class PersonalStyleScreen extends WorkspacePage {
                     pendingSelection = selection.exists() ? selection : null;
                     minecraft.setScreenAndShow(new ColorPickerScreen(this,
                             selection.exists() ? "Selection color" : "Custom color", hex, value -> {
+                        remember(recentColors,value,10);
                         if (selection.exists()) {
                             int rgb = Integer.parseInt(value, 16);
                             updateCharacters(selection, style -> style.withColor(rgb));
@@ -409,6 +504,7 @@ public class PersonalStyleScreen extends WorkspacePage {
     }
 
     private void setSelectedColor(String hex) {
+        remember(recentColors,hex,10);
         Selection selection = selection();
         if (selection.exists()) {
             int rgb = Integer.parseInt(hex, 16);
@@ -522,12 +618,14 @@ public class PersonalStyleScreen extends WorkspacePage {
         init();
     }
 
-    private void storeDraft() {
+    void storeDraft() {
         recordEdit();
-        if (selectedPlayer == null) {
-            ownDraft = currentStyle();
+        if (isGroup()) {
+            designs.put(selectedPlayer.substring(1),whole());
+        } else if (selectedPlayer == null) {
+            ownDraft = whole();
         } else {
-            playerDrafts.put(selectedPlayer, currentStyle());
+            playerDrafts.put(selectedPlayer, whole());
         }
     }
 
@@ -540,7 +638,7 @@ public class PersonalStyleScreen extends WorkspacePage {
     private void loadProfile(String key) {
         selectedPlayer = key;
         editingLevel = false;
-        loadFields(key == null ? ownDraft : playerDrafts.get(key));
+        loadWhole(key == null ? ownDraft : playerDrafts.get(key));
         sampleInput = null;
         saveError = null;
         histories.computeIfAbsent(key, unused -> new EditHistory(currentStyle()));
@@ -602,7 +700,8 @@ public class PersonalStyleScreen extends WorkspacePage {
     @Override
     public void tick() {
         super.tick();
-         if (!LevelColorsConfig.tourSeen()) {
+         if (!tourOffered && !LevelColorsConfig.tourSeen()) {
+             tourOffered = true;
              minecraft.setScreenAndShow(new EditorTour(this));
              return;
          }
@@ -662,6 +761,7 @@ public class PersonalStyleScreen extends WorkspacePage {
     }
 
     private String profileName() {
+        if(isGroup())return "Player";
         return selectedPlayer == null ? minecraft.getUser().getName() : PlayerOverrides.knownName(minecraft, selectedPlayer);
     }
 
@@ -681,7 +781,7 @@ public class PersonalStyleScreen extends WorkspacePage {
         return new PersonalStyle(alias, color, chroma, nameEffects.bold(), nameEffects.italic(),
                 nameEffects.underline(), nameEffects.strikethrough(),
                 new LevelAppearance(levelOverride, levelText, levelColor, levelChroma, levelEffects, levelGradient,
-                        levelCharacters), nameGradient, nameCharacters, surfaces);
+                        levelCharacters), nameGradient, nameCharacters, surfaces,ignLook,levelLook,Map.of());
     }
 
     private int panelWidth() {
@@ -721,8 +821,8 @@ public class PersonalStyleScreen extends WorkspacePage {
  
      @Override boolean dirty() {
          storeDraft();
-         return !ownDraft.equals(LevelColorsConfig.getPersonalStyle()) || !playerDrafts.equals(LevelColorsConfig.getPlayerStyles())
-                 || !arrivalDrafts.equals(LevelColorsConfig.arrivalPreferences());
+         return !ownDraft.equals(LevelColorsConfig.getPersonalStyle()) || !playerDrafts.equals(LevelColorsConfig.individualStyles())
+                 || !arrivalDrafts.equals(LevelColorsConfig.arrivalPreferences()) || !groups.equals(LevelColorsConfig.library.groups()) || !designs.equals(LevelColorsConfig.library.designs());
      }
  
      private String glyphText() {
@@ -775,7 +875,7 @@ public class PersonalStyleScreen extends WorkspacePage {
          if(selectingGlyphs) {selectingGlyphs=false;return true;}
          if(inlineGradient!=null && inlineGradient.release(index -> minecraft.setScreenAndShow(new ColorPickerScreen(this,
                  "Stop "+(index+1)+" color",String.format(Locale.ROOT,"%06X",inlineGradient.colors.get(index)),
-                 hex->{inlineGradient.colors.set(index,Integer.parseInt(hex,16));syncBar();})))) return true;
+                 hex->{remember(recentColors,hex,10);inlineGradient.colors.set(index,Integer.parseInt(hex,16));syncBar();})))) return true;
          return super.mouseReleased(e);
      }
  
@@ -785,9 +885,10 @@ public class PersonalStyleScreen extends WorkspacePage {
          graphics.fill(left-3,y+editorY(27),right+3,y+editorY(309),panel());
          graphics.fill(left,y+editorY(132),right,y+editorY(152),input());
          graphics.fill(right-42,y+editorY(55),right,y+editorY(76),input());
-         if (scene != null) scene.draw(graphics,x+4,navY()+25,x+sidebarWidth(),Math.min(height-3,navY()+contentHeight()-4),currentStyle(),sampleLevel);
-         graphics.text(font,selectedPlayer==null?"My profile":java.util.Objects.toString(profileName(),"Player"),
+         if (scene != null) scene.draw(graphics,x+4,navY()+25,x+sidebarWidth(),Math.min(height-3,navY()+contentHeight()-4),whole(),sampleLevel);
+         graphics.text(font,isGroup()?font.plainSubstrByWidth("Group · "+selectedPlayer.substring(1),right-left-4):selectedPlayer==null?"My profile":font.plainSubstrByWidth(java.util.Objects.toString(profileName(),"Player")+(linkedGroup(selectedPlayer)==null?"":" · Group: "+linkedGroup(selectedPlayer)),right-left-4),
                  left,y+editorY(36),text(),false);
+         if(isGroup() && right-left>260) graphics.text(font,"Blank IGN keeps aliases",left+90,y+editorY(61),muted(),false);
          graphics.text(font,"Sample level",right-font.width("Sample level"),y+editorY(46),muted(),false);
          graphics.text(font,"Show on",left,y+editorY(271),muted(),false);
          if(inlineGradient!=null) inlineGradient.draw(graphics);
