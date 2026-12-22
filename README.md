@@ -1,13 +1,14 @@
 # SkyNames
 
-SkyNames is a client-side Fabric mod for customizing how SkyBlock levels and player names appear in Hypixel chat, the tab list, and overhead nametags. Open the editor with `/skynames` or the SkyNames gear in Mod Menu.
+A client-side Fabric mod for changing how SkyBlock names and levels look to you in chat, the Tab list and nametags. Open it with `/skynames`.
 
-You can customize your own profile and other players, match players by their SkyBlock level, style individual characters with colors, gradients and animated chroma, and save or share full-design presets.
+Download it from [Modrinth](https://modrinth.com/mod/skynames).
 
-Download the JAR for your Minecraft version from [Modrinth](https://modrinth.com/mod/skynames).
+## Building
 
-## Building from source
+You need JDK 25. In `mc26.2` or `mc26.1.2`, run `gradlew.bat build` on Windows or `./gradlew build` elsewhere. The jar ends up in `build/libs`.
 
-Use JDK 25. Each version directory contains a standalone Gradle project. From the matching directory, run `./gradlew build` on macOS or Linux, or `gradlew.bat build` on Windows. The JAR is written to `build/libs`.
+- `common` holds the mod, its resources and its checks. Keep it next to the version folders, because both build from it.
+- `mc*/src/compat` holds the few files that differ between Minecraft versions.
 
-SkyNames is licensed under MIT.
+SkyNames is licensed under MIT. The bundled fonts have their own licenses, listed in `common/src/main/resources/assets/skynames/font/licenses.txt`.

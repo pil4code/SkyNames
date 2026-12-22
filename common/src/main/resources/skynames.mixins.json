@@ -1,0 +1,23 @@
+{
+  "required": true,
+  "package": "io.github.pil4code.skynames.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "client": [
+    "EditBoxAccessor",
+    "PlayerNameTagMixin",
+    "PlayerEditMixin",
+    "OwnNametagOpacityMixin",
+    "ArrivalHudMixin",
+    "PlayerTabOverlayMixin",
+    "SkyHanniTabRendererMixin",
+    "SkyHanniTabLineMixin",
+    "ChatComponentMixin",
+    "ChatScrollAccessor",
+    "ChatScreenMixin",
+    "InventoryPreviewMixin",
+    "FontPictureMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "providers": [
+    {
+      "type": "reference",
+      "id": "minecraft:include/space"
+    },
+    {
+      "type": "ttf",
+      "file": "skynames:rounded.ttf",
+      "shift": [
+        0,
+        0
+      ],
+      "size": 9.97,
+      "oversample": 8
+    },
+    {
+      "type": "reference",
+      "id": "minecraft:default"
+    }
+  ]
+}

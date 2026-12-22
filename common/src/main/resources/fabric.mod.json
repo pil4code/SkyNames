@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "id": "skynames",
+  "version": "${version}",
+  "name": "SkyNames",
+  "description": "Change how SkyBlock names and levels look to you in chat, Tab (including SkyHanni) and nametags.\n\n• Style yourself, your friends or whole groups with nicknames, colors, gradients, rainbow and symbols.\n• Color everyone's level number by range.\n• Preview changes live, and save or share looks as codes.\n\nOpen settings here or with /skynames.",
+  "icon": "assets/skynames/icon.png",
+  "authors": [
+    "pil4_4"
+  ],
+  "contact": {
+    "sources": "https://github.com/pil4code/SkyNames",
+    "homepage": "https://modrinth.com/mod/skynames",
+    "issues": "https://github.com/pil4code/SkyNames/issues"
+  },
+  "license": "MIT",
+  "environment": "client",
+  "entrypoints": {
+    "client": [
+      "io.github.pil4code.skynames.LevelColorsClient"
+    ],
+    "modmenu": [
+      "io.github.pil4code.skynames.SkyNamesModMenu"
+    ]
+  },
+  "mixins": [
+    "skynames.mixins.json"
+  ],
+  "depends": {
+    "fabricloader": ">=${min_loader_version}",
+    "minecraft": "${minecraft_range}",
+    "fabric-api": "*"
+  }
+}

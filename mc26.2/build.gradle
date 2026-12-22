@@ -36,15 +36,40 @@ dependencies {
 	implementation "net.fabricmc:fabric-loader:${project.loader_version}"
 	implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
 
-	// Minecraft 26.2 Mod Menu exposes an unobfuscated API and remains optional at runtime.
+	// Mod Menu is optional at runtime.
 	compileOnly "com.terraformersmc:modmenu:${project.modmenu_version}"
 }
 
+// The mod lives in ../common. Only src/compat differs between Minecraft versions.
+sourceSets {
+	main {
+		java.srcDirs = ['../common/src/main/java', 'src/compat/java']
+		resources.srcDirs = ['../common/src/main/resources']
+	}
+	checks {
+		java.srcDirs = ['../common/src/checks/java']
+		compileClasspath += main.output + main.compileClasspath
+		runtimeClasspath += main.output + main.compileClasspath
+	}
+}
+
+// "gradlew build" also runs these. They need no game window.
+['StyleChecks', 'GradientChecks', 'SessionChecks'].each { name ->
+	def run = tasks.register(name.uncapitalize(), JavaExec) {
+		group = 'verification'
+		classpath = sourceSets.checks.runtimeClasspath
+		mainClass = "io.github.pil4code.skynames.${name}"
+		javaLauncher = javaToolchains.launcherFor(java.toolchain)
+	}
+	tasks.named('check') { dependsOn run }
+}
+
 processResources {
-	inputs.property "version", project.version
+	def values = [version: project.version, minecraft_range: project.minecraft_range, min_loader_version: project.min_loader_version]
+	inputs.properties values
 
 	filesMatching("fabric.mod.json") {
-		expand([version: project.version]) {
+		expand(values) {
 			escapeBackslash.set(true)
 		}
 	}
