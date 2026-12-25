@@ -908,10 +908,12 @@ public class PersonalStyleScreen extends WorkspacePage {
         else scene.drawRows(g, x, previewY(), r, shown, sampleLevel);
 
         String who = session.isGroup() ? "Group: " + session.group() : session.isMe() ? "Your look" : playerLabel(session.player());
-        g.text(font, font.plainSubstrByWidth(who, headerLeft - x - 4), x, headerY() + label(), text(), false);
+        g.text(font, shorten(who, headerLeft - x - 4), x, headerY() + label(), text(), false);
+        Season season = Season.worn();
         String status = notice != null ? notice : group != null ? "Wears the look of group " + group
-                : session.place() != null ? "Editing only the " + placeName(session.place()) + " look" : session.dirty() ? "Not saved yet" : "Only you can see these looks";
-        g.text(font, font.plainSubstrByWidth(status, r - x), x, headerY() + tall() + 2, notice != null ? error() : session.dirty() || session.place() != null || group != null ? accentText() : muted(), false);
+                : session.place() != null ? "Editing only the " + placeName(session.place()) + " look" : session.dirty() ? "Not saved yet"
+                : season != null ? season.label + " look is on in Settings" : "Only you can see these looks";
+        g.text(font, shorten(status, r - x), x, headerY() + tall() + 2, notice != null ? error() : session.dirty() || session.place() != null || group != null ? accentText() : muted(), false);
         if (part == Part.LEVEL) g.text(font, "Example", r - 73, y + label(), muted(), false);
 
         g.text(font, group != null ? !groupDecides() ? "You can still give them their own nickname." : "Edit the group look to change this."

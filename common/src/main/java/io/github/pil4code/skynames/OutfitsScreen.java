@@ -43,8 +43,10 @@ final class OutfitsScreen extends EditorSheet {
                 });
                 rebuild();
             }));
-            wear.setLook((worn && !edited ? "✓ " : "") + shorten(outfit.name(), 80) + "  →  ",
-                    (outfit.look().preview(minecraft.getUser().getName(), -1, System.currentTimeMillis())));
+            var look = outfit.look().preview(minecraft.getUser().getName(), -1, System.currentTimeMillis());
+            // The whole name if there is room for it next to the look.
+            int room = wear.getWidth() - 14 - font.width("✓   →  ") - font.width(look);
+            wear.setLook((worn && !edited ? "✓ " : "") + shorten(outfit.name(), Math.max(80, room)) + "  →  ", look);
             wear.setTooltip(Tooltip.create(Component.literal(worn && !edited ? "You're wearing this"
                     : edited ? "Go back to this outfit as it was saved. Your edited look is kept as a new outfit." : "Wear this")));
             if (edited) {
@@ -73,6 +75,7 @@ final class OutfitsScreen extends EditorSheet {
                 minecraft.setScreenAndShow(new NameScreen(this, "Name this outfit", LevelColorsConfig.freeName(session.outfits(), "Outfit"), name ->
                         session.addOutfit(name) ? null : name.isEmpty() ? "Type a name" : "Use a different name"))));
         add.active = outfits.size() < Outfit.LIMIT;
+        if (!add.active) add.setTooltip(Tooltip.create(Component.literal("You have " + outfits.size() + " outfits. Delete one to make room.")));
         addRenderableWidget(new SettingsButton("Done", x + w - 54, bottom, 54, 17, button -> onClose())).setSelected(true);
     }
 

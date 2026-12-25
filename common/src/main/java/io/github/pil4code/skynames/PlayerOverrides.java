@@ -147,7 +147,12 @@ public final class PlayerOverrides {
         return styleForPlayer(original, client, name, info == null ? null : info.getProfile().id(), surface, renderer);
     }
 
-    static Component styleMention(Component line, String raw, int start, int end, Minecraft client, boolean live) {
+    /** "Everyone left the party" is written like a line about someone called Everyone. */
+    private static final java.util.Set<String> NOT_NAMES = java.util.Set.of("you", "everyone", "everybody", "someone", "somebody", "nobody",
+            "they", "he", "she", "it", "who", "player", "players", "party", "guild", "leader", "all", "note");
+
+    static Component styleMention(Component line, String raw, int start, int end, Minecraft client, boolean live,
+                                  boolean strangers) {
         String name = raw.substring(start, end);
         boolean own = name.equalsIgnoreCase(client.getUser().getName());
         if (LevelColorsClient.revealingOriginals || ScreenshotMode.active() && !own
@@ -157,10 +162,15 @@ public final class PlayerOverrides {
             PlayerInfo info = SkyBlock.online(client, name);
             style = find(LevelColorsConfig.getPlayerStyles(), name, info == null ? null : info.getProfile().id());
         }
+        Season season = Season.worn();
+        if (style == null && season != null && strangers && !NOT_NAMES.contains(name.toLowerCase(Locale.ROOT))) style = PersonalStyle.DEFAULT;
         if (style == null || !style.surfaces().allows(Surface.CHAT)) return line;
-        boolean animates = LevelColorsConfig.globalStyling().chroma().animates(own, true);
+        boolean saved = style != PersonalStyle.DEFAULT;
+        style = style.variant(Surface.CHAT);
+        if (season != null) style = season.dress(style, name, -1);
+        boolean animates = LevelColorsConfig.globalStyling().chroma().animates(own, saved);
         long now = animates ? ScreenshotMode.styleTime(System.currentTimeMillis()) : 0L;
-        return style.variant(Surface.CHAT).styleMention(line, raw, start, end, now, live && animates && !ScreenshotMode.active());
+        return style.styleMention(line, raw, start, end, now, live && animates && !ScreenshotMode.active());
     }
 
     private static Component styleForPlayer(Component original, Minecraft client, String name, UUID id,
@@ -174,6 +184,13 @@ public final class PlayerOverrides {
         }
         PersonalStyle saved = own ? null : find(LevelColorsConfig.getPlayerStyles(), name, id);
         PersonalStyle style = own ? LevelColorsConfig.getPersonalStyle() : saved == null ? PersonalStyle.DEFAULT : saved;
+        Season season = Season.worn();
+        if (season != null && (own || saved != null || isPlayer(original, client, name, id, surface))) {
+            PersonalStyle whole = style;
+            style = season.dress(whole.variant(surface), name, PersonalStyle.levelInLabel(original, name, surface == Surface.CHAT), surface == Surface.OVERHEAD);
+            // The look for one place has its own copy of these. Copying is slow, and strangers have nothing to copy.
+            if (whole != PersonalStyle.DEFAULT) style = style.withSurfaces(whole.surfaces()).variants(Map.of());
+        } else season = null;
         boolean animates = LevelColorsConfig.globalStyling().chroma().animates(own, saved != null);
         long now = animates ? ScreenshotMode.styleTime(System.currentTimeMillis()) : 0L;
         Component styled = forcedOverhead ? style.variant(surface).styleLabel(original, name, false, now, false)
@@ -183,12 +200,23 @@ public final class PlayerOverrides {
             LevelColorUtil.Tier range = level < 0 ? null : LevelColorUtil.tierForLevel(level);
             String rule = styled == original ? "Original" : own ? "My profile" : saved != null ? "Saved profile" : "No profile";
             if (styled != original && level >= 0) {
-                if (style.levelAppearance().enabled()) rule += " · profile level";
+                if (season != null) rule += " · " + season.label + " look";
+                else if (style.levelAppearance().enabled()) rule += " · profile level";
                 else if (range != null) rule += " · range " + range.startLevel + "–" + range.endLevel;
             }
             StylingDiagnostics.observe(name, surface, renderer, rule);
         }
         return styled;
+    }
+
+    /** Tab and chat have rows such as "Info" that look like names. Accounts of real players have version 4, those of NPCs do not. */
+    private static boolean isPlayer(Component original, Minecraft client, String name, UUID id, Surface surface) {
+        if (PersonalStyle.namesPlayer(original, surface == Surface.CHAT)) return true;
+        if (surface == Surface.OVERHEAD) return id != null && id.version() == 4;
+        // Every player in Tab has a level, and "Cookie Buff" must not count as the player Cookie.
+        if (surface == Surface.TAB) return false;
+        PlayerInfo info = SkyBlock.online(client, name);
+        return info != null && info.getProfile().id().version() == 4;
     }
 
     static Component stylePlayer(Component original, Map<String, PersonalStyle> overrides, String name,

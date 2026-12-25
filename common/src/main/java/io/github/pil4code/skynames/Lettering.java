@@ -8,7 +8,7 @@ record Lettering(int font, int motion, int frame, String face, Integer shadow) {
     static final String[] MOTIONS = {"Still", "Shine", "Pulse", "Wave"};
     static final String[] FRAMES = {"[]", "【】", "〈〉", "()", "{}", "✦✦", "♡♡", ""};
     static final Lettering NONE = new Lettering(0, 0, 0);
-    private static final String PLAIN = "abcdefghijklmnopqrstuvwxyz", SMALL = "ᴀʙᴄᴅᴇꜰɢʜɪᴊᴋʟᴍɴᴏᴘQʀꜱᴛᴜᴠᴡxʏᴢ";
+    private static final String PLAIN = "abcdefghijklmnopqrstuvwxyz", SMALL = "ᴀʙᴄᴅᴇꜰɢʜɪᴊᴋʟᴍɴᴏᴘꞯʀꜱᴛᴜᴠᴡxʏᴢ";
 
     Lettering(int font, int motion, int frame) { this(font, motion, frame, null, null); }
 

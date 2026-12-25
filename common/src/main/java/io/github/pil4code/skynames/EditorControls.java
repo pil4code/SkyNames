@@ -37,6 +37,7 @@ final class EditorControls {
                 g.fill(left, top, right, top+getHeight(), isHoveredOrFocused() ? theme.hover : theme.button);
                 g.text(Minecraft.getInstance().font, label, left+5, mid-4, text(), false);
                 g.fill(right-25, mid-5, right-4, mid+5, isSelected() ? accent() : input());
+                if (theme == EditorTheme.LIGHT) g.outline(right-25, mid-5, 21, 10, 0xFF738697);
                 int knob = right - (isSelected() ? 13 : 24);
                 g.fill(knob, mid-4, knob+8, mid+4, isSelected() ? theme.selectedText : muted());
                 if (isFocused()) g.outline(left,top,getWidth(),getHeight(),accent());

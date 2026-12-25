@@ -145,6 +145,9 @@ public record GlyphStyle(Integer rgb, Boolean bold, Boolean italic, Boolean unde
         return updated;
     }
 
+    /** More than the longest nickname can show, even if it repeats the real name. */
+    static final int MOST_LETTERS = 256;
+
     static Map<Integer, GlyphStyle> forTrimmedText(Map<Integer, GlyphStyle> styles, String raw, String trimmed) {
         if (styles == null || styles.isEmpty()) {
             return Map.of();
@@ -152,7 +155,7 @@ public record GlyphStyle(Integer rgb, Boolean bold, Boolean italic, Boolean unde
         // Blank text and {name}/{level} show the real value, whose length is only known when drawing.
         boolean open = trimmed.isEmpty() || Look.hasToken(trimmed);
         int first = trimmed.isEmpty() ? 0 : raw.codePointCount(0, raw.length() - raw.stripLeading().length());
-        int length = open ? 64 : trimmed.codePointCount(0, trimmed.length());
+        int length = open ? MOST_LETTERS : trimmed.codePointCount(0, trimmed.length());
         Map<Integer, GlyphStyle> valid = new LinkedHashMap<>();
         styles.forEach((index, style) -> {
             if (index != null && index >= first && index < first + length && style != null) {

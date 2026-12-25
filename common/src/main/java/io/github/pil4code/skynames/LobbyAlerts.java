@@ -122,7 +122,7 @@ final class LobbyAlerts {
         for (int index = 0; index < names; index++) {
             var alert = overlays.get(index);
             if (index > 0) text.append(index == names - 1 && names == overlays.size() ? " and " : ", ");
-            text.append(options.styledNames() ? alert.style().decorateAlertName(alert.name(), System.currentTimeMillis())
+            text.append(options.styledNames() ? Season.forAlert(alert.style()).decorateAlertName(alert.name(), System.currentTimeMillis())
                     : Component.literal(alert.name()));
         }
         if (overlays.size() > names) text.append(" and " + (overlays.size() - names) + " others");

@@ -95,7 +95,11 @@ final class CardScreen extends EditorSheet {
             g.text(font, card.label(), getX() + 6, getY() + 4, muted(), false);
             // On black, as in chat, so every color can be judged in every theme.
             g.fill(getX() + 4, getY() + 14, getRight() - 4, getBottom() - 2, 0xFF0B1017);
-            g.text(font, card.example().apply(System.currentTimeMillis()), getX() + 7, getY() + 17, 0xFFFFFFFF, true);
+            Component example = card.example().apply(System.currentTimeMillis());
+            int hidden = isHoveredOrFocused() ? font.width(example) - (getWidth() - 14) : 0;
+            g.enableScissor(getX() + 4, getY() + 14, getRight() - 4, getBottom() - 2);
+            g.text(font, example, getX() + 7 - slide(hidden, System.currentTimeMillis(), LevelColorsConfig.reducedMotion()), getY() + 17, 0xFFFFFFFF, true);
+            g.disableScissor();
             g.disableScissor();
         }
     }

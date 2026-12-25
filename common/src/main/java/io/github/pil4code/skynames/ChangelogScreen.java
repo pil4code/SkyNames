@@ -35,6 +35,11 @@ final class ChangelogScreen extends Screen {
     private int listBottom() { return y() + h() - 30; }
     private int most() { return Math.max(0, total - (listBottom() - listTop())); }
 
+    @Override public void extractBackground(net.minecraft.client.gui.GuiGraphicsExtractor g, int mouseX, int mouseY, float tick) {
+        super.extractBackground(g, mouseX, mouseY, tick);
+        Snow.draw(g, width, height);
+    }
+
     @Override protected void init() {
         var list = new ArrayList<Row>();
         int top = 6;

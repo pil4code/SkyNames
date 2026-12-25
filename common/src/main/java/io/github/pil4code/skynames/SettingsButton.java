@@ -20,13 +20,31 @@ class SettingsButton extends Button {
     /** Looks are always shown on dark, as in chat, so any color can be read in every theme. */
     static final int STAGE = 0xFF0B1017, STAGE_TEXT = 0xFFF1F8FE;
     /** Draws a look on its dark strip. The text starts at x. */
-    static void stage(GuiGraphicsExtractor g, Component look, int x, int y, int most) {
+    static void stage(GuiGraphicsExtractor g, Component look, int x, int y, int most) { stage(g, look, x, y, most, false); }
+
+    /** A look that is too long ends in dots. With reveal it slides, so all of it can be read. */
+    static void stage(GuiGraphicsExtractor g, Component look, int x, int y, int most, boolean reveal) {
         Font font = Minecraft.getInstance().font;
-        int width = Math.min(most, font.width(look));
+        int full = font.width(look), width = Math.min(most, full), hidden = full - width;
         g.fill(x - 3, y - 2, x + width + 3, y + 10, STAGE);
         g.enableScissor(x - 3, y - 2, x + width + 3, y + 10);
-        g.text(font, look, x, y, STAGE_TEXT, false);
+        g.text(font, look, x - (reveal ? slide(hidden, System.currentTimeMillis(), LevelColorsConfig.reducedMotion()) : 0), y, STAGE_TEXT, false);
         g.disableScissor();
+        if (hidden > 0 && !reveal) {
+            int dots = font.width("…");
+            g.fill(x + width - dots - 1, y - 2, x + width + 3, y + 10, STAGE);
+            g.text(font, "…", x + width - dots, y, STAGE_TEXT, false);
+        }
+    }
+
+    /** How far text that is too long has moved: it waits, slides to its end, waits and comes back. With calm it jumps. */
+    static int slide(int hidden, long now, boolean calm) {
+        if (hidden <= 0) return 0;
+        long pause = 1200, travel = calm ? 0 : hidden * 40L, at = Math.floorMod(now, 2 * (pause + travel));
+        if (at < pause) return 0;
+        if (at < pause + travel) return (int) ((at - pause) / 40);
+        if (at < 2 * pause + travel) return hidden;
+        return (int) ((2 * (pause + travel) - at) / 40);
     }
 
     private String lead;
@@ -111,7 +129,7 @@ class SettingsButton extends Button {
         if (look == null) graphics.text(font, getMessage(), start, row, ink, false);
         else {
             graphics.text(font, lead, start, row, ink, false);
-            stage(graphics, look, start + font.width(lead), row, Math.max(0, right - 6 - start - font.width(lead)));
+            stage(graphics, look, start + font.width(lead), row, Math.max(0, right - 6 - start - font.width(lead)), isHoveredOrFocused());
         }
         graphics.disableScissor();
     }

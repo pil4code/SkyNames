@@ -56,11 +56,22 @@ public record PersonalStyle(String alias, String color, boolean chroma, boolean 
     private static final Pattern NOT_PLAYERS = Pattern.compile("(?:§.|\\s)*\\[(?:§.)*(?:NPC|BOSS|STATUE|CROWD)(?:§.)*\\]");
     private static final Pattern CHAT_CHANNEL = Pattern.compile(
             "^" + DECORATION + "(?:(?:Party|Guild|Officer|Co-op)(?:§.|\\s)*>|(?:From|To)(?:§.)*\\s)(?:§.|\\s)*", Pattern.CASE_INSENSITIVE);
+    private static final Pattern PARTY_CHAT = Pattern.compile("^" + DECORATION + "(?:Party|Guild|Officer|Co-op)(?:§.|\\s)*>");
     private static final Pattern CHAT_SUFFIX = Pattern.compile(DECORATION
             + "(?:\\[[^\\[\\]:]+\\]" + DECORATION + ")*:");
     private static final Pattern RANK_TAG = Pattern.compile(
             "\\[(?:§.)*(?:VIP|MVP|YOUTUBE|ADMIN|GM|MOD|HELPER|OWNER|EVENTS|MOJANG|PIG|INNIT|MAYOR|MINISTER|ዞ)(?:(?:§.)*\\+){0,3}(?:§.)*\\]");
     private static final TextColor CHAT_CHROMA = TextColor.fromRgb(0xFF2626);
+
+    /** The time another mod can put in front of a chat line, like "[12:34:56] ". */
+    private static final Pattern TIME = Pattern.compile(
+            "^(?:§.|\\s)*+[\\[(<]?(?:§.|\\s)*+\\d{1,2}:\\d{2}(?::\\d{2})?(?: ?[AaPp][Mm])?(?:§.)*+[\\])>]?(?:§.)*+\\s(?:§.|\\s)*+");
+
+    /** Where the message itself starts. */
+    static int afterTime(String raw) {
+        Matcher time = TIME.matcher(raw);
+        return time.lookingAt() ? time.end() : 0;
+    }
 
     static String usernameInLabel(Component original, boolean chat) {
         Matcher label = matchLabel(TextStyleUtil.renderedString(original), chat);
@@ -74,12 +85,38 @@ public record PersonalStyle(String alias, String color, boolean chroma, boolean 
                 null, style -> marker.apply(label.group(1), style));
     }
 
+    /** Whether a line is certainly about a player, and not something like "Profit: 5" that only looks the same. */
+    static boolean namesPlayer(Component original, boolean chat) {
+        String raw = TextStyleUtil.renderedString(original);
+        Matcher label = matchLabel(raw, chat);
+        if (label == null) return false;
+        return LEVEL_PREFIX.matcher(raw).region(0, label.start(1)).find() || RANK_TAG.matcher(raw).region(0, label.start(1)).find()
+                || chat && (PARTY_CHAT.matcher(raw).region(afterTime(raw), raw.length()).lookingAt() || privateMessage(original, raw));
+    }
+
+    /** Private messages are pink. "From stash: 5 items" and "To claim: click here" are not. */
+    private static boolean privateMessage(Component original, String raw) {
+        int start = afterTime(raw);
+        String message = raw.substring(start);
+        if (!message.replaceAll("§.", "").matches("(?s)(?:From|To) .*")) return false;
+        var pink = TextColor.fromLegacyFormat(net.minecraft.ChatFormatting.LIGHT_PURPLE);
+        int word = start;
+        while (raw.charAt(word) == '§') word += 2;
+        if (raw.substring(0, word).endsWith("§d")) return true;
+        // The color of the word itself, because the time in front can have its own.
+        int[] left = {word};
+        return original.visit((style, text) -> (left[0] -= text.length()) >= 0 ? java.util.Optional.empty()
+                : java.util.Optional.of(pink.equals(style.getColor())), net.minecraft.network.chat.Style.EMPTY).orElse(false);
+    }
+
     private static Matcher matchLabel(String raw, boolean chat) {
         // No real name line is this long, and matching one could take very long.
-        if (raw.length() > 2000 || chat && NOT_PLAYERS.matcher(raw).lookingAt()) return null;
-        Matcher label = PLAYER_LABEL.matcher(raw);
+        if (raw.length() > 2000) return null;
+        int start = chat ? afterTime(raw) : 0;
+        if (chat && NOT_PLAYERS.matcher(raw).region(start, raw.length()).lookingAt()) return null;
+        Matcher label = PLAYER_LABEL.matcher(raw).region(start, raw.length());
         if (chat) {
-            Matcher channel = CHAT_CHANNEL.matcher(raw);
+            Matcher channel = CHAT_CHANNEL.matcher(raw).region(start, raw.length());
             if (channel.find()) {
                 label.region(channel.end(), raw.length());
             }
@@ -260,7 +297,10 @@ public record PersonalStyle(String alias, String color, boolean chroma, boolean 
 
     private Component nameWithHover(Component original, String real, int start, int end, long now, boolean live, boolean hover) {
         String shown = displayName(real);
-        if (!hover || shown.equals(real)) return applyName(original, start, end, now, live);
+        // Symbols around the real name do not hide it, so there is nothing to explain.
+        boolean same = shown.codePoints().filter(point -> !TextStyleUtil.isSymbol(point))
+                .collect(StringBuilder::new, StringBuilder::appendCodePoint, StringBuilder::append).toString().strip().equals(real);
+        if (!hover || same) return applyName(original, start, end, now, live);
         return paint(original, start, end, shown, look(Part.NAME), now, live, style -> {
             var server = style.getHoverEvent();
             if (server != null && !(server instanceof net.minecraft.network.chat.HoverEvent.ShowText)) return style;
@@ -311,7 +351,8 @@ public record PersonalStyle(String alias, String color, boolean chroma, boolean 
         int value = Integer.parseInt(digits);
         LevelColorUtil.Tier tier = LevelColorUtil.tierForLevel(value);
         if (tier == null) return original;
-        String text = tier.displayText == null || tier.displayText.isEmpty() ? digits.equals(level.group(1)) ? null : digits : tier.displayText;
+        String text = tier.displayText == null || tier.displayText.isBlank() ? digits.equals(level.group(1)) ? null : digits
+                : Look.expand(tier.displayText, digits);
         TextColor tint = tier.gradient != null && tier.gradient.isValid()
                 ? tier.gradient.tint(tier.gradientOffset(value), tier.gradientLength(), now, live)
                 : tier.chroma && live ? CHAT_CHROMA : TextColor.fromRgb(tier.colorAt(value, now));

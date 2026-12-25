@@ -11,14 +11,32 @@ abstract class EditorSheet extends Screen {
     /** Pressed by Enter while typing. */
     protected SettingsButton enter;
     protected abstract int contentHeight();
+    @Override public void extractBackground(net.minecraft.client.gui.GuiGraphicsExtractor g, int mouseX, int mouseY, float tick) {
+        super.extractBackground(g, mouseX, mouseY, tick);
+        Snow.draw(g, width, height);
+    }
     @Override public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
         boolean confirm = event.key() == org.lwjgl.glfw.GLFW.GLFW_KEY_ENTER || event.key() == org.lwjgl.glfw.GLFW.GLFW_KEY_KP_ENTER;
         if (confirm && enter != null && enter.active && getFocused() instanceof net.minecraft.client.gui.components.EditBox) {
             enter.onPress(event);
             return true;
         }
-        return super.keyPressed(event);
+        int at = children().indexOf(getFocused());
+        boolean handled = super.keyPressed(event);
+        keepFocus(at);
+        return handled;
     }
+    /** Pages are built again after most presses. Keyboard players stay where they were, and never on something out of view. */
+    private void keepFocus(int at) {
+        if (at >= 0 && at < children().size() && !children().contains(getFocused())
+                && children().get(at) instanceof AbstractWidget same && same.active && same.visible) setFocused(same);
+        if (!(getFocused() instanceof AbstractWidget widget) || !children().contains(widget) || fixed(widget)) return;
+        if (widget.getY() < viewTop()) scrollTo(offset - (viewTop() - widget.getY()) - 4);
+        else if (widget.getBottom() > viewBottom()) scrollTo(offset + widget.getBottom() - viewBottom() + 4);
+    }
+    /** The part of the screen where scrolled things can be seen. */
+    protected int viewTop() { return 0; }
+    protected int viewBottom() { return height; }
     /** Example text for Minecraft's black text boxes. */
     static Component hint(String text) { return Component.literal(text).withColor(0x9FB0BC); }
     final String shorten(String text, int room) {
@@ -43,8 +61,11 @@ abstract class EditorSheet extends Screen {
     protected void onScrollLayout() {}
     @Override public boolean mouseScrolled(double x,double y,double horizontal,double vertical) {
         if (super.mouseScrolled(x,y,horizontal,vertical)) return true;
+        return scrollTo(offset-(int)Math.round(vertical*18));
+    }
+    private boolean scrollTo(int next) {
         int old = offset;
-        offset = Math.clamp(old-(int)Math.round(vertical*18),0,Math.max(0,contentHeight()-height));
+        offset = Math.clamp(next,0,Math.max(0,contentHeight()-height));
         if (offset == old) return false;
         for (var child : children()) {
             if (child instanceof AbstractWidget widget && !fixed(widget)) widget.setY(widget.getY()+old-offset);

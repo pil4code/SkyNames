@@ -39,7 +39,9 @@ public final class LevelColorsConfig {
     private static boolean hideEditorPreview;
     private static EditorTheme theme = EditorTheme.DARK;
     private static boolean compactEditor;
-    private static boolean tourSeen, reducedMotion;
+    private static boolean tourSeen, reducedMotion, seasonalLook;
+    private static Season.Design christmasDesign = Season.Design.LIGHTS;
+    private static Season.Blink christmasBlink = Season.Blink.NORMAL;
     private static LobbyAlerts.Mode lobbyAlerts = LobbyAlerts.Mode.OFF;
     private static AlertOptions alertOptions = AlertOptions.DEFAULT;
     private static Map<String, ArrivalPreference> arrivalPreferences = Map.of();
@@ -89,6 +91,9 @@ public final class LevelColorsConfig {
                     compactEditor = data.compactEditor;
                     tourSeen = data.tourSeen;
                     reducedMotion = data.reducedMotion;
+                    seasonalLook = data.seasonalLook;
+                    christmasDesign = data.christmasDesign == null ? Season.Design.LIGHTS : data.christmasDesign;
+                    christmasBlink = data.christmasBlink == null ? Season.Blink.NORMAL : data.christmasBlink;
                     lobbyAlerts = data.lobbyAlerts == null ? LobbyAlerts.Mode.OFF : data.lobbyAlerts;
                     alertOptions = data.alertOptions == null ? AlertOptions.DEFAULT : data.alertOptions;
                     cheeseProtocolBest = Math.max(0, data.cheeseProtocolBest);
@@ -355,6 +360,9 @@ public final class LevelColorsConfig {
         data.compactEditor = compactEditor;
         data.tourSeen = tourSeen;
         data.reducedMotion = reducedMotion;
+        data.seasonalLook = seasonalLook;
+        data.christmasDesign = christmasDesign;
+        data.christmasBlink = christmasBlink;
         data.lobbyAlerts = lobbyAlerts;
         data.alertOptions = alertOptions;
         data.cheeseProtocolBest = cheeseProtocolBest;
@@ -549,6 +557,30 @@ public final class LevelColorsConfig {
         return false;
     }
 
+    static boolean seasonalLook() { return seasonalLook; }
+
+    static boolean saveSeasonalLook(boolean on) {
+        boolean previous = seasonalLook;
+        seasonalLook = on;
+        if (write(personalStyle, playerStyles)) return true;
+        seasonalLook = previous;
+        return false;
+    }
+
+    static Season.Design christmasDesign() { return christmasDesign; }
+    static Season.Blink christmasBlink() { return christmasBlink; }
+
+    static boolean saveChristmas(Season.Design design, Season.Blink blink) {
+        var oldDesign = christmasDesign;
+        var oldBlink = christmasBlink;
+        christmasDesign = design;
+        christmasBlink = blink;
+        if (write(personalStyle, playerStyles)) return true;
+        christmasDesign = oldDesign;
+        christmasBlink = oldBlink;
+        return false;
+    }
+
     static boolean saveAppearance(EditorTheme newTheme, boolean compact) {
         EditorTheme previousTheme = theme;
         boolean previousCompact = compactEditor;
@@ -685,7 +717,9 @@ public final class LevelColorsConfig {
         boolean hideEditorPreview;
         EditorTheme theme;
         boolean compactEditor;
-        boolean tourSeen, reducedMotion;
+        boolean tourSeen, reducedMotion, seasonalLook;
+        Season.Design christmasDesign;
+        Season.Blink christmasBlink;
         LobbyAlerts.Mode lobbyAlerts;
         AlertOptions alertOptions;
         int cheeseProtocolBest, squeakSkin;

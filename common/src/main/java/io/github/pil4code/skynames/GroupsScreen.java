@@ -17,7 +17,7 @@ final class GroupsScreen extends WorkspacePage {
         return fewest() + PlayersScreen.extraRows(group == null ? session.groups().size() : session.players().size(), fewest(), height);
     }
     private final EditorSession session;
-    private final String group;
+    private String group;
     private String typed = "", problem;
     private int page;
     private List<String> rows = List.of(), order;
@@ -97,13 +97,19 @@ final class GroupsScreen extends WorkspacePage {
             }));
         }));
         lobby.active = minecraft.getConnection() != null;
-        int third = w / 3;
-        addRenderableWidget(new SettingsButton("All groups", x, y + 71, third - 2, 18, button -> open(null)));
-        addRenderableWidget(new SettingsButton(session.hasDesign(group) ? "Edit look" : "Create look", x + third, y + 71, third - 2, 18, button -> {
+        int quarter = w / 4;
+        addRenderableWidget(new SettingsButton("All groups", x, y + 71, quarter - 2, 18, button -> open(null)));
+        addRenderableWidget(new SettingsButton(session.hasDesign(group) ? "Edit look" : "Create look", x + quarter, y + 71, quarter - 2, 18, button -> {
             workspace.show(() -> session.openGroup(group));
             minecraft.setScreenAndShow(workspace);
         })).setSelected(true);
-        addRenderableWidget(new SettingsButton("Delete group", x + third * 2, y + 71, w - third * 2, 18, button ->
+        addRenderableWidget(new SettingsButton("Rename…", x + quarter * 2, y + 71, quarter - 2, 18, button ->
+                minecraft.setScreenAndShow(new NameScreen(this, "Rename group", group, chosen -> {
+                    if (!session.renameGroup(group, chosen)) return chosen.isEmpty() ? "Type a name" : "Use a different name";
+                    group = chosen;
+                    return null;
+                }))));
+        addRenderableWidget(new SettingsButton("Delete", x + quarter * 3, y + 71, w - quarter * 3, 18, button ->
                 minecraft.setScreenAndShow(new ConfirmScreen(yes -> {
                     if (yes) session.removeGroup(group);
                     minecraft.setScreenAndShow(yes ? new GroupsScreen(workspace, null) : this);

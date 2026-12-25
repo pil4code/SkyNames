@@ -1,3 +1,21 @@
+## SkyNames 2.7.0
+
+**New**
+- Christmas look: one switch in Settings dresses up every name in chat, Tab and nametags. Choose lights, candy cane or icy blue, and how fast the letters blink. Nicknames stay, and your saved looks come back when you turn it off. It's there from December 1 to January 6.
+- It snows behind the SkyNames menus while the Christmas look is on. Reduced motion turns the snow off.
+- Groups can be renamed.
+- Write {level} in the text on the Levels page to show the real level, like L{level}.
+
+**Better**
+- Looks that are too long for a list slide when you point at them.
+- With a keyboard, you keep your place after pressing a button, and pages scroll to the button you're on.
+- The small caps font has a small Q.
+
+**Fixed**
+- Names are styled when Chat Patches adds the time to chat or brings back old chat.
+- "Could not save" on the Levels page goes away once saving works again.
+- Switches can be seen in the light theme, and tooltips no longer show through the tabs.
+
 ## SkyNames 2.6.0
 
 **New**

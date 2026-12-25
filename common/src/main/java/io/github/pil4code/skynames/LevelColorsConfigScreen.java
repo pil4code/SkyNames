@@ -90,7 +90,7 @@ public class LevelColorsConfigScreen extends WorkspacePage {
             EditorControls.segments(List.of("One color","Gradient","Rainbow"),range.mode.ordinal(),editor,top+69,editorWidth,15,
                      this::addRenderableWidget,i->{range.mode=RangeColor.values()[i];rebuild();});
              field("Replacement text", range.text, 24, editor, top + 119, editorWidth, value -> range.text = value)
-                    .setHint(hint("Leave empty to keep it"));
+                    .setHint(hint("Empty keeps it. {level} is the number"));
             addRenderableWidget(new SettingsButton("Delete these", editor, top + 168, 94, 20, button -> {
                 ranges.remove(selected);
                 rebuild();
@@ -108,6 +108,7 @@ public class LevelColorsConfigScreen extends WorkspacePage {
                 ChatRefresh.now(minecraft);
                 original=snapshot();
                 saved=true;
+                saveFailed=false;
             } else {
                 saveFailed = true;
             }
@@ -166,6 +167,7 @@ public class LevelColorsConfigScreen extends WorkspacePage {
         box.setValue(value);
         box.setResponder(updated -> {
             onChange.accept(updated);
+            saveFailed = false;
             for (int row = 0; row < rangeButtons.size(); row++) {
                 rangeButtons.get(row).setMessage(rangeLabel(page * PAGE_SIZE + row));
             }
@@ -253,7 +255,7 @@ public class LevelColorsConfigScreen extends WorkspacePage {
                      graphics.fill(editor+pixel,y+142,editor+pixel+1,y+147,0xff000000|tier.colorAt(level,now));
                  }
                  int color = tier.colorAt(tier.startLevel, now);
-                String display = draft.text.isBlank() ? draft.from : draft.text;
+                String display = draft.shown(draft.from);
                 graphics.enableScissor(editor, y + 143, right - 12, y + 168);
                 Component sample = draft.mode == RangeColor.GRADIENT ? draft.gradientPreview(draft.gradient, now)
                         : Component.literal("[").append(Component.literal(display).withColor(color)).append("]");
@@ -294,6 +296,8 @@ public class LevelColorsConfigScreen extends WorkspacePage {
             text = tier.displayText == null ? "" : tier.displayText;
         }
 
+        String shown(String level) { return text.isBlank() ? level : Look.expand(text, level); }
+
         boolean valid() {
             return parseLevel(from) >= 0 && parseLevel(to) >= parseLevel(from)
                     && (mode != RangeColor.SOLID || color.matches("[0-9a-fA-F]{6}"));
@@ -317,7 +321,7 @@ public class LevelColorsConfigScreen extends WorkspacePage {
             for (int level : samples) {
                 if (level == previous) continue;
                 if (previous >= 0) result.append("   ");
-                String display = text.isBlank() ? Integer.toString(level) : text;
+                String display = shown(Integer.toString(level));
                 result.append("[").append(Component.literal(display).withColor(
                         colors.colorAt(level - start, end - start + 1, now))).append("]");
                 previous = level;

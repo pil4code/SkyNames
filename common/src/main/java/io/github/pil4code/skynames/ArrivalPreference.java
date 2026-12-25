@@ -12,7 +12,7 @@ record ArrivalPreference(Channel channel, String message, Integer cooldown, Arri
         channel = channel == null ? Channel.INHERIT : channel;
         String raw = message == null ? "" : message;
         message = raw.strip();
-        if (message.length() > 96) message = message.substring(0, 96);
+        if (message.length() > 96) message = message.substring(0, Character.isHighSurrogate(message.charAt(95)) ? 95 : 96);
         if (!message.isEmpty()) {
             design = new ArrivalDesign(design.color(), design.chroma(), design.effects(), design.gradient(),
                     GlyphStyle.forTrimmedText(design.glyphs(), raw, message));

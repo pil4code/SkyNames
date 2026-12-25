@@ -35,6 +35,9 @@ abstract class WorkspacePage extends EditorSheet {
 
     @Override protected boolean fixed(AbstractWidget widget) { return tabs.contains(widget) || footer.contains(widget); }
 
+    @Override protected int viewTop() { return tabs.isEmpty() ? 0 : fixedTop() + BAR; }
+    @Override protected int viewBottom() { return footer.isEmpty() ? height : footerY(); }
+
     final void navigation(int x, int y, int w) {
         tabs.clear();
         footer.clear();
@@ -86,7 +89,18 @@ abstract class WorkspacePage extends EditorSheet {
         return !tabs.isEmpty() && y >= fixedTop() && y < fixedTop() + BAR || !footer.isEmpty() && y >= footerY();
     }
 
-    /** Draws the bars again on top of anything that scrolled under them. */
+    /** Everything but the bars, which drawNavigation puts on top. What scrolled under a bar does not notice the mouse. */
+    @Override public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float tick) {
+        var bars = new ArrayList<SettingsButton>();
+        for (var button : tabs) if (button.visible) bars.add(button);
+        for (var button : footer) if (button.visible) bars.add(button);
+        for (var button : bars) button.visible = false;
+        boolean covered = overBars(mouseY);
+        super.extractRenderState(g, covered ? -1 : mouseX, covered ? -1 : mouseY, tick);
+        for (var button : bars) button.visible = true;
+    }
+
+    /** Draws the bars on top of anything that scrolled under them. */
     final void drawNavigation(GuiGraphicsExtractor g, int mouseX, int mouseY, float tick) {
         scrollBar(g);
         if (!footer.isEmpty()) {

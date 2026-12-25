@@ -225,7 +225,7 @@ final class DesignPresetScreen extends WorkspacePage {
             g.text(font, name, getX() + 6, getY() + 5, text(), false);
             g.text(font, covers, getX() + 6 + font.width(name), getY() + 5, muted(), false);
             g.disableScissor();
-            stage(g, preset.design().preview("SkyNames", 356, System.currentTimeMillis()), getX() + 8, getY() + 17, getWidth() - 16);
+            stage(g, preset.design().preview("SkyNames", 356, System.currentTimeMillis()), getX() + 8, getY() + 17, getWidth() - 16, isHoveredOrFocused());
         }
     }
 }

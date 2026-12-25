@@ -180,6 +180,22 @@ final class EditorSession {
         groups.put(name, List.of());
         return true;
     }
+    /** Keeps its place in the list, because the first group wins. */
+    boolean renameGroup(String old, String name) {
+        if (!groups.containsKey(old) || !DesignShare.validName(name)
+                || groups.keySet().stream().anyMatch(group -> !group.equals(old) && group.equalsIgnoreCase(name))) return false;
+        if (name.equals(old)) return true;
+        var renamed = new LinkedHashMap<String, List<String>>();
+        groups.forEach((group, members) -> renamed.put(group.equals(old) ? name : group, members));
+        groups.clear();
+        groups.putAll(renamed);
+        var design = designs.remove(old);
+        if (design != null) designs.put(name, design);
+        var history = histories.remove(new Subject(old, true));
+        if (history != null) histories.put(new Subject(name, true), history);
+        if (subject.equals(new Subject(old, true))) subject = new Subject(name, true);
+        return true;
+    }
     void removeGroup(String name) {
         groups.remove(name);
         clearDesign(name);

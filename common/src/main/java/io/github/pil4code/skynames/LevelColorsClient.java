@@ -68,7 +68,7 @@ public class LevelColorsClient implements ClientModInitializer {
             while (screenshot.consumeClick()) {
                 toggle = !toggle;
             }
-            if (ScreenshotMode.update(client, toggle) || held != revealingOriginals || arrived) {
+            if (ScreenshotMode.update(client, toggle) || held != revealingOriginals || arrived || seasonChanged() && client.level != null) {
                 revealingOriginals = held;
                 ChatRefresh.now(client);
             }
@@ -119,5 +119,14 @@ public class LevelColorsClient implements ClientModInitializer {
     private int openNextTick(Supplier<Screen> screen) {
         pendingScreen = screen;
         return 1;
+    }
+
+    private static Season worn;
+
+    /** Chat is only restyled when asked, so lines on screen would keep the look after its last day. */
+    private static boolean seasonChanged() {
+        Season before = worn;
+        worn = Season.worn();
+        return worn != before;
     }
 }

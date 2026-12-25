@@ -44,7 +44,7 @@ public final class AlertDisplay {
         for (int offset = 0; offset < template.length();) {
             if (token && offset == matcher.start()) {
                 String value = matcher.group(1).equals("alias") ? alias : name;
-                Component label = options.styledNames() ? style.decorateAlertName(value, now) : Component.literal(value);
+                Component label = options.styledNames() ? Season.forAlert(style).decorateAlertName(value, now) : Component.literal(value);
                 int end = index + template.codePointCount(offset, matcher.end());
                 int glyph = index;
                 while (glyph + 1 < end && !design.glyphs().containsKey(glyph)) glyph++;
